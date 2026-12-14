@@ -128,7 +128,7 @@ Sponsoring and Supporting `custom-env` keeps the work going and improvements ste
 
 ## Change Log
 
-### Unreleased
+### 2.1.0 - 2026-12-14
 
 - Add an options object for quiet loading, dotenv settings and optional expansion.
 - Expose TypeScript declarations for dynamic and explicit environment selection.
