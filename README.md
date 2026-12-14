@@ -1,183 +1,125 @@
-# Custom-Env
+# custom-env
 
-[![Join the chat at https://gitter.im/custom-env/community](https://badges.gitter.im/custom-env/community.svg)](https://gitter.im/custom-env/community?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
-
-Custom env is a library built to make development more feasible by allowing multiple .env configurations for different environments. This is done by loading environment variables from a .env._envname_ file, into the node's `process.env` object.
+Load environment-specific configuration from a file such as `.env.staging` into Node.js `process.env`.
 
 ## Installation
 
-`npm install custom-env`
-
-## Usage
-
-Place this at the top of your application
-
-ESM Import
-
-```javascript // Default configuration
-import { env } from "custom-env";
-env();
+```sh
+npm install custom-env
 ```
 
-CommonJS Require
+## Quick start
 
-```javascript // Default configuration
-require("custom-env").env();
-```
+Create `.env.staging` in the directory where you run Node.
 
-Create a `.env` file in your app's root directory and add the environment variables each on new line:
-
-```env
-APP_ENV=dev
-DB_HOST=localhost
-DB_USER=root
-DB_PASS=root
-```
-
-Simple! The `process.env` is now loaded with the environment variables above.
-
-### Example
-
-```javascript
-console.log(process.env.APP_ENV);
-console.log(process.env.DB_HOST);
-console.log(process.env.DB_USER);
-console.log(process.env.DB_PASS);
-```
-
-### Expected Output
-
-```
-dev
-localhost
-root
-root
-```
-
-If you want to load from a particular environment, use:
-
-ESM Import
-
-```javascript
-// This loads configuration from staging environment
-import { env } from "custom-env";
-env("staging");
-```
-
-CommonJS Require
-
-```javascript
-// This loads configuration from staging environment
-require("custom-env").env("staging");
-```
-
-Create a `.env.staging` file in your app's root directory and add the environment variables each on new line:
-
-```env
+```dotenv
 APP_ENV=staging
-DB_HOST=localhost
-DB_USER=root
-DB_PASS=root
+HOSTNAME_EXAMPLE=staging.example.com
+APP_URL=https://${HOSTNAME_EXAMPLE}
 ```
 
-The `process.env` is now loaded with the environment variables above.
-This completely overrides `process.env.NODE_ENV`
-Try it out:
+Call `env` before reading your configuration. With CommonJS, use
 
-```
-NODE_ENV=staging node index.js
-```
-
-### Example
-
-```javascript
-console.log(process.env.APP_ENV);
-console.log(process.env.DB_HOST);
-console.log(process.env.DB_USER);
-console.log(process.env.DB_PASS);
+```js
+require('custom-env').env('staging')
+console.log(process.env.APP_URL) // https://staging.example.com
 ```
 
-### Expected Output
+With ES modules or TypeScript, use
 
-```
-staging
-localhost
-root
-root
-```
+```js
+import { env } from 'custom-env'
 
-## Loading from the current environment
-
-You can load configuration from the current environment with custom-env by passing the first argument of the `env()` method as `true` (note: not required in version `2+`) and that's all:
-
-ESM Import
-
-```javascript // Default configuration
-// This Loads the configuration dynamically from to the current enviroment
-// Defaults to _dev_ if the environment was set
-import { env } from "custom-env";
-env("custom-env").env(true);
+env('staging')
+console.log(process.env.APP_ENV) // staging
 ```
 
-CommonJS Require
+If another ES module reads configuration during initialization, load it with
+`await import('./app.js')` after calling `env()`. Static imports run first.
 
-```javascript
-// This Loads the configuration dynamically from to the current enviroment
-// Defaults to _dev_ if the environment was set
-require("custom-env").env(true);
+## Selecting a file
+
+| Call | File selection |
+| --- | --- |
+| `env()` or `env(true)` | Read `NODE_ENV` at call time. Use `.env` when unset. |
+| `env(false)` | Load `.env` directly. |
+| `env('prod')` | Load `.env.prod` regardless of `NODE_ENV`. |
+| `env('prod', './config')` | Look in `config` relative to `process.cwd()`. |
+| `env('prod', '/var/www/pm/')` | Look for `/var/www/pm/.env.prod`. |
+| `env('prod', null, false)` | Skip the fallback to `.env` if `.env.prod` is missing. |
+
+Names match literally. `dev` and `development` also try each other's file if the exact
+name is missing. A missing named file normally triggers a warning and a search
+for `.env` in the same directory. A missing directory throws an error.
+
+If a script runs from another working directory, use an absolute path.
+For example, in a CommonJS script at `bin/worker.js`, you can use
+`env('prod', require('node:path').resolve(__dirname, '..'))` to read from the project root.
+An explicit name selects a file without changing `NODE_ENV`.
+
+## Options
+
+```js
+const { env } = require('custom-env')
+
+env({
+  env: 'production',
+  dir: './config',
+  defaultEnvFallback: false,
+  quiet: true,
+  expand: true,
+  dotenvOptions: { override: true }
+})
 ```
 
-## The `env()` method
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `env` | `true` | Environment name or boolean, as above. |
+| `dir` | `process.cwd()` | Directory containing the files. |
+| `defaultEnvFallback` | `true` | Allow a missing named file to fall back to `.env`. |
+| `quiet` | `false` | Set to `true` to silence missing-file warnings and request quiet loading from dotenv. |
+| `expand` | `true` | Expand variable references in values. |
+| `dotenvOptions` | `{}` | Supports `encoding`, `override`, `debug` and `quiet`. |
 
-The `env()` method holds three (3) optional arguments.
+The dotenv startup banner is off by default. Use `dotenvOptions: { quiet: false }`
+to enable it. Top-level `quiet: true` takes precedence over nested logging options.
+Dotenv's own environment variables can override its logging settings.
 
-- 1 `envname` - Specifies the development name, defaults to `dev` or `development`,
-- 2 `path` - Specifies the directory to find configuration files, defaults to _current working directory_.
-- 3 `defaultEnvFallback` - Specifies whether to fallback to `.env` configuration if the specified _envname_ is not found, defaults to `true`.
+Existing environment values take precedence unless you set `override: true`.
+The file loads synchronously. Pass options directly to `env()` because chaining
+`.config()` or `.dotenvConfig()` after loading cannot change the initial read.
 
-ESM Import
+## Variable expansion and literal dollar signs
 
-```javascript
-import { env } from "custom-env";
-env("dev", "path/to/custom/path");
+Expansion runs automatically using [dotenv-expand](https://github.com/motdotla/dotenv-expand).
+The quick start shows a reference to another variable. To keep a literal dollar sign,
+escape it once in the file.
+
+```dotenv
+EXAMPLE=abc\$123
 ```
 
-CommonJS Require
+This produces `abc$123`. For files containing literal values throughout, use
+`env({ expand: false })` and leave the dollar signs unescaped.
+Keep real environment files and credentials out of source control.
 
-```javascript
-require("custom-env").env("dev", "path/to/custom/path");
+## TypeScript usage
+
+The package includes declarations for the loader and its options.
+
+```ts
+import { env, type Options } from 'custom-env'
+
+const options: Options = { env: true, quiet: true }
+env(options)
 ```
 
-## TypeScript Usage
+## Contributing
 
-The library comes with a type declaration file
-If you want auto complete for your .env variables
-
-Use [dotenv-types-generator](https://github.com/saulmaldonado/dotenv-types-generator) it will generate a .env.d.ts file containing all your variables
-
-Usage:
-
-```
-npx dotenv-types-generator
-```
-
-## dotenv-expand
-
-You can also leverage the [`dotenv-expand`](https://github.com/motdotla/dotenv-expand) extension to use ENV variable expansion inside your `.env` files.
-
-For example:
-
-```
-IP=127.0.0.1
-PORT=1234
-APP_URL=http://${IP}:${PORT}
-```
-
-Using the above example `.env` file, `process.env.APP_URL` would be `http://127.0.0.1:1234`.
-
-### What about .env.production?
-
-We strongly recommend that you should not commit and pass `.env.production` file in production mode, as this file may contain sensitive information.
+Use Node.js 22 or 24 and run `npm ci` followed by `npm test`. Tests use temporary
+directories and isolated Node processes. Please include a regression test for a bug fix.
+For file selection reports, include your Node and custom-env versions, working directory,
+file names, exact call and expected result. Replace secrets with example values.
 
 ## Sponsor and Support
 Sponsoring and Supporting `custom-env` keeps the work going and improvements steady. [Buy me a coffe: https://www.buymeacoffee.com/olasheni](https://www.buymeacoffee.com/olasheni) Thanks in advance!
@@ -185,6 +127,13 @@ Sponsoring and Supporting `custom-env` keeps the work going and improvements ste
 
 
 ## Change Log
+
+### Unreleased
+
+- Add an options object for quiet loading, dotenv settings and optional expansion.
+- Expose TypeScript declarations for dynamic and explicit environment selection.
+- Match exact filenames and honor the fallback flag before reading files.
+- Suppress the dotenv startup banner by default and limit dotenv to major version 17.
 
 ### 2.0.6 - 2024-07-18
 

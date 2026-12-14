@@ -4,7 +4,8 @@
   "description": "Custom env is a library built to make development more feasible by allowing multiple .env configurations for different environments.",
   "main": "index.js",
   "scripts": {
-    "test": "node test.js"
+    "test": "node --test test/env.test.js && npm run test:types",
+    "test:types": "tsc --noEmit --strict --module node16 test/types.ts"
   },
   "repository": {
     "type": "git",
@@ -21,8 +22,15 @@
   "author": "Erisan Olasheni <erisanolasheni@gmail.com>",
   "license": "ISC",
   "dependencies": {
-    "dotenv": "*",
-    "dotenv-expand": "^5.0.0"
+    "dotenv": "^17.4.2",
+    "dotenv-expand": "^5.1.0"
+  },
+  "types": "lib/types/custom-env.d.ts",
+  "files": [
+    "index.js",
+    "lib"
+  ],
+  "devDependencies": {
+    "typescript": "~5.9.3"
   }
 }
-
